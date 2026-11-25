@@ -32,6 +32,10 @@ AuroraArchive generates its Laravel encryption key on first startup and stores i
 
 The `/config` volume contains the encryption key, SQLite database, and persistent configuration. `/media` contains downloaded media and may point to local or NAS storage. Keep `/config` on local storage when using SQLite.
 
+The published host port may be changed freely, for example `-p 8097:80`. AuroraArchive preserves that port in login redirects, asset URLs, and media URLs without requiring `APP_URL` to match it. Reverse proxies and Cloudflare Tunnel should preserve the original `Host` header and send `X-Forwarded-Proto` as `https`; forwarded host values supplied by clients are discarded at the container boundary.
+
+Malformed Host headers are rejected automatically. Publicly exposed installations can additionally set `AURORAARCHIVE_TRUSTED_HOSTS` to a comma-separated allow-list such as `archive.example.com,192.168.1.20`. Host ports are deliberately omitted from this list, so the same hostname or IP continues to work on any published Docker port.
+
 ## Portainer
 
 - Image: `ghcr.io/mxr156/auroraarchive:latest`

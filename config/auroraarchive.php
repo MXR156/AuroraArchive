@@ -12,4 +12,8 @@ return [
     'ffprobe' => env('FFPROBE_BINARY', 'ffprobe'),
     'filmot_api_host' => env('FILMOT_API_HOST', 'filmot-tube-metadata-archive.p.rapidapi.com'),
     'temp_root' => env('AURORAARCHIVE_TEMP_ROOT', storage_path('app/tmp')),
+    'trusted_hosts' => array_values(array_filter(array_map(
+        trim(...),
+        explode(',', (string) env('AURORAARCHIVE_TRUSTED_HOSTS', '')),
+    ))),
 ];

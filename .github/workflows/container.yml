@@ -8,7 +8,52 @@ permissions:
   contents: read
   packages: write
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build test image
+        run: docker build --tag auroraarchive:test .
+      - name: Test direct and proxied URLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --detach --name auroraarchive-test --publish 8097:80 \
+            --env AURORAARCHIVE_TRUSTED_HOSTS=127.0.0.1,archive.example.com \
+            auroraarchive:test
+          trap 'docker logs auroraarchive-test; docker rm --force auroraarchive-test' EXIT
+
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:8097/up >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 60 ]; then
+              echo "AuroraArchive did not become ready." >&2
+              exit 1
+            fi
+            sleep 2
+          done
+
+          docker exec auroraarchive-test sh -lc \
+            "curl --silent --show-error --head http://127.0.0.1/ | tr -d '\r' | grep -iFx 'Location: http://127.0.0.1/login'"
+          curl --silent --show-error --head http://127.0.0.1:8097/ \
+            | tr -d '\r' \
+            | grep -iFx 'Location: http://127.0.0.1:8097/login'
+          curl --fail --silent --show-error http://127.0.0.1:8097/login \
+            | grep -F 'http://127.0.0.1:8097/images/auroraarchive-192.png'
+          curl --silent --show-error --head \
+            --header 'Host: archive.example.com' \
+            --header 'X-Forwarded-Proto: https' \
+            http://127.0.0.1:8097/ \
+            | tr -d '\r' \
+            | grep -iFx 'Location: https://archive.example.com/login'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --header 'Host: invalid_host' http://127.0.0.1:8097/)" = 400
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --header 'Host: attacker.example' http://127.0.0.1:8097/)" = 400
+
   publish:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

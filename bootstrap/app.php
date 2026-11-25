@@ -12,7 +12,20 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->trustProxies(
+            at: ['127.0.0.1', '::1'],
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PROTO,
+        );
+
+        $trustedHosts = config('auroraarchive.trusted_hosts', []);
+        if ($trustedHosts !== []) {
+            $middleware->trustHosts(
+                at: array_map(fn (string $host): string => '^'.preg_quote($host, '/').'$', $trustedHosts),
+                subdomains: false,
+            );
+        }
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
