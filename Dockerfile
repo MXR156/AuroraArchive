@@ -2,7 +2,7 @@
 ARG BGUTIL_VERSION=2.0.0
 FROM brainicism/bgutil-ytdlp-pot-provider:${BGUTIL_VERSION}-deno AS pot_provider
 
-FROM node:24-bookworm-slim AS frontend
+FROM node:26-bookworm-slim AS frontend
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

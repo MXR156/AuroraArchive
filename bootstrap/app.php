@@ -19,13 +19,13 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_PROTO,
         );
 
-        $trustedHosts = config('auroraarchive.trusted_hosts', []);
-        if ($trustedHosts !== []) {
-            $middleware->trustHosts(
-                at: array_map(fn (string $host): string => '^'.preg_quote($host, '/').'$', $trustedHosts),
-                subdomains: false,
-            );
-        }
+        $middleware->trustHosts(
+            at: fn (): array => array_map(
+                fn (string $host): string => '^'.preg_quote($host, '/').'$',
+                config('auroraarchive.trusted_hosts', []),
+            ),
+            subdomains: false,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
