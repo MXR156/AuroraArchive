@@ -49,7 +49,9 @@ class ArchiveDatabaseMigration
 
         $totalRows = array_sum($sourceCounts);
         foreach ($sourceCounts as $table => $count) {
-            $progress?.($table.': '.$count.' row'.($count === 1 ? '' : 's'));
+            if ($progress !== null) {
+                $progress($table.': '.$count.' row'.($count === 1 ? '' : 's'));
+            }
         }
 
         if (! $write) {
@@ -75,7 +77,9 @@ class ArchiveDatabaseMigration
                         if ($records !== []) {
                             $destination->table($table)->insert($records);
                             $copied += count($records);
-                            $progress?.('Copied '.$table.': '.count($records).' rows');
+                            if ($progress !== null) {
+                                $progress('Copied '.$table.': '.count($records).' rows');
+                            }
                         }
                     });
             }
