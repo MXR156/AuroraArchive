@@ -80,13 +80,14 @@ COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/supervisord.conf /etc/supervisor/conf.d/auroraarchive.conf
 COPY docker/php.ini /usr/local/etc/php/conf.d/auroraarchive.ini
 COPY docker/entrypoint.sh /usr/local/bin/auroraarchive-entrypoint
+COPY docker/healthcheck.sh /usr/local/bin/auroraarchive-healthcheck
 RUN rm -f bootstrap/cache/*.php && php artisan package:discover --ansi \
-    && chmod 0755 /usr/local/bin/auroraarchive-entrypoint \
+    && chmod 0755 /usr/local/bin/auroraarchive-entrypoint /usr/local/bin/auroraarchive-healthcheck \
     && mkdir -p /media /config storage/app/bin storage/app/tmp storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && cp /usr/local/bin/yt-dlp storage/app/bin/yt-dlp && chmod 0755 storage/app/bin/yt-dlp \
     && chown -R www-data:www-data /var/www/html /media /config /opt/bgutil-provider
 EXPOSE 80
 VOLUME ["/media", "/config"]
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD curl -fsS http://127.0.0.1/up || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD ["/usr/local/bin/auroraarchive-healthcheck"]
 ENTRYPOINT ["auroraarchive-entrypoint"]
 CMD ["/usr/bin/supervisord", "-n", "-c", "/etc/supervisor/supervisord.conf"]

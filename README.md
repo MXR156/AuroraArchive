@@ -60,6 +60,34 @@ DB_PASSWORD=your-password
 
 The normal `PUID`, `PGID`, and `TZ` variables are still used. Startup validates the selected database, retries access, runs safe pending migrations, and then starts all supervised processes.
 
+### Moving an existing SQLite archive to MySQL/MariaDB
+
+Keep the existing SQLite database and `/config/app.key` backed up. Configure AuroraArchive to use a new, empty MySQL/MariaDB database and allow container startup to run the Laravel migrations. Stop the workers before transferring records:
+
+```sh
+docker exec AuroraArchive supervisorctl stop queue scheduler
+```
+
+Preview the transfer using the path of the retained SQLite database:
+
+```sh
+docker exec AuroraArchive php artisan archive:migrate-database /config/auroraarchive.sqlite
+```
+
+After reviewing the table and row counts, perform the transfer:
+
+```sh
+docker exec AuroraArchive php artisan archive:migrate-database /config/auroraarchive.sqlite --write
+```
+
+The command refuses to use a destination containing archive records, preserves primary IDs, verifies every copied table by row count, and never changes the SQLite source or files under `/media`. It intentionally excludes transient sessions, cache entries, and queued jobs. Keep the same `/config/app.key`, because stored credentials are encrypted with it.
+
+After checking the application, restart its workers:
+
+```sh
+docker exec AuroraArchive supervisorctl start queue scheduler
+```
+
 ## Pulling the private image
 
 The GitHub Actions workflow publishes the image using the repository's built-in `GITHUB_TOKEN`. For a private package, configure Portainer with a **Custom registry**:

@@ -19,12 +19,12 @@ jobs:
         run: |
           set -euo pipefail
           docker run --detach --name auroraarchive-test --publish 8097:80 \
-            --env AURORAARCHIVE_TRUSTED_HOSTS=127.0.0.1,archive.example.com \
+            --env AURORAARCHIVE_TRUSTED_HOSTS=archive.example.com \
             auroraarchive:test
           trap 'docker logs auroraarchive-test; docker rm --force auroraarchive-test' EXIT
 
           for attempt in {1..60}; do
-            if curl --fail --silent http://127.0.0.1:8097/up >/dev/null; then
+            if curl --fail --silent --header 'Host: archive.example.com' http://127.0.0.1:8097/up >/dev/null; then
               break
             fi
             if [ "$attempt" -eq 60 ]; then
@@ -34,13 +34,24 @@ jobs:
             sleep 2
           done
 
+          for attempt in {1..30}; do
+            if [ "$(docker inspect --format '{{.State.Health.Status}}' auroraarchive-test)" = "healthy" ]; then
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              echo "AuroraArchive Docker health check did not become healthy." >&2
+              exit 1
+            fi
+            sleep 2
+          done
+
           docker exec auroraarchive-test sh -lc \
-            "curl --silent --show-error --head http://127.0.0.1/ | tr -d '\r' | grep -iFx 'Location: http://127.0.0.1/login'"
-          curl --silent --show-error --head http://127.0.0.1:8097/ \
+            "curl --silent --show-error --head --header 'Host: archive.example.com' http://127.0.0.1/ | tr -d '\r' | grep -iFx 'Location: http://archive.example.com/login'"
+          curl --silent --show-error --head --header 'Host: archive.example.com:8097' http://127.0.0.1:8097/ \
             | tr -d '\r' \
-            | grep -iFx 'Location: http://127.0.0.1:8097/login'
-          curl --fail --silent --show-error http://127.0.0.1:8097/login \
-            | grep -F 'http://127.0.0.1:8097/images/auroraarchive-192.png'
+            | grep -iFx 'Location: http://archive.example.com:8097/login'
+          curl --fail --silent --show-error --header 'Host: archive.example.com:8097' http://127.0.0.1:8097/login \
+            | grep -F 'http://archive.example.com:8097/images/auroraarchive-192.png'
           curl --silent --show-error --head \
             --header 'Host: archive.example.com' \
             --header 'X-Forwarded-Proto: https' \
